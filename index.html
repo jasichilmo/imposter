@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Imposter Pro - Elite Edition</title>
+    <style>
+        :root {
+            --primary: #00d4ff;
+            --danger: #ff4d4d;
+            --success: #00ff88;
+            --bg: #0d0d0d;
+            --card-bg: #1a1a1a;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Roboto, sans-serif; 
+            background-color: var(--bg); 
+            color: #ffffff; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            padding: 20px; 
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        .container { 
+            max-width: 450px; 
+            width: 100%; 
+            text-align: center; 
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            padding: 25px; 
+            border-radius: 24px; 
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+        }
+
+        .round-display { 
+            color: #ff9f43; 
+            font-weight: bold; 
+            margin-bottom: 5px; 
+            text-transform: uppercase; 
+            font-size: 14px; 
+            letter-spacing: 1px;
+        }
+
+        h1 { 
+            color: var(--primary); 
+            margin: 5px 0 20px 0; 
+            font-size: 28px; 
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        
+        .setup-group { 
+            display: flex; 
+            justify-content: center; 
+            gap: 20px; 
+            margin-bottom: 25px; 
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 15px;
+        }
+
+        .input-box { display: flex; flex-direction: column; font-size: 12px; color: #888; gap: 5px; }
+
+        input { 
+            width: 55px; 
+            padding: 10px; 
+            border-radius: 10px; 
+            border: 1px solid #333; 
+            background: #000; 
+            color: var(--primary); 
+            text-align: center; 
+            font-weight: bold; 
+            font-size: 18px;
+            outline: none;
+        }
+
+        .btn-group { display: flex; gap: 12px; }
+
+        button { 
+            padding: 15px; 
+            border: none; 
+            border-radius: 12px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            text-transform: uppercase; 
+            transition: all 0.3s ease;
+            font-size: 13px;
+        }
+
+        .play-btn { 
+            background: var(--primary); 
+            color: #000; 
+            flex: 2;
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3);
+        }
+
+        .play-btn:hover { 
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 212, 255, 0.5);
+        }
+
+        .reset-btn { background: #222; color: #888; flex: 1; }
+
+        .grid { 
+            display: grid; 
+            grid-template-columns: repeat(2, 1fr); 
+            gap: 15px; 
+            margin-top: 30px; 
+            width: 100%; 
+            max-width: 450px; 
+            perspective: 1000px; 
+        }
+
+        .card { 
+            height: 150px; 
+            position: relative; 
+            transform-style: preserve-3d; 
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); 
+            cursor: pointer; 
+        }
+
+        .card.revealed { transform: rotateY(180deg); }
+
+        .card-face { 
+            position: absolute; 
+            width: 100%; 
+            height: 100%; 
+            backface-visibility: hidden; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            border-radius: 20px; 
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card-front { background: var(--card-bg); color: #444; font-weight: bold; }
+        .card-back { background: #1f1f25; transform: rotateY(180deg); padding: 15px; text-align: center; box-sizing: border-box; }
+
+        .imposter-style.revealed .card-back { border: 2px solid var(--danger); }
+        .player-style.revealed .card-back { border: 2px solid var(--success); }
+
+        .role-label { font-size: 11px; font-weight: bold; margin-bottom: 10px; text-transform: uppercase; }
+        .word-display { font-size: 20px; font-weight: bold; color: #fff; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="roundInfo" class="round-display">Runda 0</div>
+    <h1>IMPOSTER</h1>
+    
+    <div class="setup-group">
+        <div class="input-box">IGRAČI <input type="number" id="totalPlayers" value="4" min="3"></div>
+        <div class="input-box">IMPOSTERI <input type="number" id="totalImposters" value="1" min="1"></div>
+    </div>
+
+    <div class="btn-group">
+        <button class="play-btn" onclick="generirajIgru()">Podijeli karte</button>
+        <button class="reset-btn" onclick="resetIgre()">Reset</button>
+    </div>
+</div>
+
+<div id="gameGrid" class="grid"></div>
+
+<script>
+    let roundCounter = 0;
+    let audioCtx = null;
+
+    function playDramaticSound() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle'; 
+        osc.frequency.setValueAtTime(85, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(35, audioCtx.currentTime + 0.6);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.7);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.7);
+    }
+
+    const bazaIgre = [
+        // SPECIJALNA RIJEČ
+        { r: "Maid-Vitlic", h: "Fiks" },
+        // KUĆA I TEHNIKA
+        { r: "Frižider", h: "Očuvanje" }, { r: "Televizor", h: "Prijenos" }, { r: "Laptop", h: "Prijenosno" },
+        { r: "Slušalice", h: "Privatnost" }, { r: "Mikrovalna", h: "Zračenje" }, { r: "Toster", h: "Mrvice" },
+        { r: "Klima", h: "Temperatura" }, { r: "Ruter", h: "Signal" }, { r: "Baterija", h: "Kapacitet" },
+        { r: "Punjač", h: "Energija" }, { r: "Zvučnik", h: "Glasnoća" }, { r: "Kamera", h: "Objektiv" },
+        { r: "Šporet", h: "Ringle" }, { r: "Mikser", h: "Brzina" }, { r: "Usisivač", h: "Filter" },
+        // MJESTA I GRAD
+        { r: "Benzinska", h: "Oktani" }, { r: "Hotel", h: "Noćenje" }, { r: "Muzej", h: "Kustos" },
+        { r: "Bolnica", h: "Vizita" }, { r: "Sud", h: "Paragraf" }, { r: "Banka", h: "Kredit" },
+        { r: "Pijaca", h: "Vaga" }, { r: "Luka", h: "Sidro" }, { r: "Stadion", h: "Tribina" },
+        { r: "Crkva", h: "Zvonik" }, { r: "Džamija", h: "Minaret" }, { r: "Pozorište", h: "Garderoba" },
+        // ZANIMANJA
+        { r: "Hirurg", h: "Skalpel" }, { r: "Pilot", h: "Radar" }, { r: "Konobar", h: "Bakšiš" },
+        { r: "Programer", h: "Sintaksa" }, { r: "Advokat", h: "Dokaz" }, { r: "Pekar", h: "Brašno" },
+        { r: "Mesar", h: "Satar" }, { r: "Frizer", h: "Makaze" }, { r: "Rudar", h: "Šljem" },
+        // SPORT I ZABAVA
+        { r: "Bilijar", h: "Tak" }, { r: "Kuglanje", h: "Čunjevi" }, { r: "Pikado", h: "Meta" },
+        { r: "Šah", h: "Figura" }, { r: "Rulet", h: "Nula" }, { r: "Poker", h: "Ulog" },
+        { r: "Skijanje", h: "Vezovi" }, { r: "Ronjenje", h: "Boca" }, { r: "Joga", h: "Disanje" },
+        // HRANA I PIĆE
+        { r: "Kebab", h: "Vertikala" }, { r: "Burek", h: "Slojevi" }, { r: "Sarmi", h: "List" },
+        { r: "Gulaš", h: "Kašika" }, { r: "Limunada", h: "Vitamin" }, { r: "Rakija", h: "Šljiva" },
+        { r: "Jogurt", h: "Čaša" }, { r: "Maslina", h: "Ulje" }, { r: "Biber", h: "Zrno" },
+        // NOVIH 100 DODATAKA
+        { r: "Tesla", h: "Struja" }, { r: "Svemir", h: "Vakuum" }, { r: "Mars", h: "Crvena" },
+        { r: "Zemljotres", h: "Rihter" }, { r: "Tornado", h: "Vrtlog" }, { r: "Lednik", h: "Topljenje" },
+        { r: "Pustinja", h: "Oaza" }, { r: "Prašuma", h: "Džungla" }, { r: "Pećina", h: "Eho" },
+        { r: "Zatvor", h: "Ćelija" }, { r: "Sef", h: "Kombinacija" }, { r: "Dnevnik", h: "Tajna" },
+        { r: "Mapa", h: "Razmjer" }, { r: "Kompas", h: "Igla" }, { r: "Semafor", h: "Raskrsnica" },
+        { r: "Lift", h: "Sajla" }, { r: "Most", h: "Luk" }, { r: "Tunel", h: "Svjetlo" },
+        { r: "Duga", h: "Prelamanje" }, { r: "Vulkan", h: "Lava" }, { r: "Ploča", h: "Gramofon" },
+        { r: "Kaseta", h: "Traka" }, { r: "CD", h: "Laser" }, { r: "USB", h: "Memorija" },
+        { r: "Cloud", h: "Server" }, { r: "Kripto", h: "Lanac" }, { r: "Robot", h: "Senzor" },
+        { r: "Dron", h: "Propeler" }, { r: "Satelit", h: "Orbita" }, { r: "Teleskop", h: "Svemir" },
+        { r: "Mikroskop", h: "Leća" }, { r: "DNK", h: "Gen" }, { r: "Vakcina", h: "Imunitet" },
+        { r: "Apoteka", h: "Recept" }, { r: "Bicikl", h: "Lanac" }, { r: "Motor", h: "Kaciga" },
+        { r: "Kamion", h: "Prikolica" }, { r: "Traktor", h: "Njiva" }, { r: "Bager", h: "Kašika" },
+        { r: "Viljuškar", h: "Paleta" }, { r: "Skela", h: "Visina" }, { r: "Cigla", h: "Malter" },
+        { r: "Beton", h: "Armatura" }, { r: "Staklo", h: "Prozirnost" }, { r: "Guma", h: "Profil" },
+        { r: "Plastika", h: "Reciklaža" }, { r: "Papir", h: "Celuloza" }, { r: "Drvo", h: "Godovi" },
+        { r: "Metal", h: "Legura" }, { r: "Zlato", h: "Karati" }, { r: "Srebro", h: "Nakit" },
+        { r: "Dijamant", h: "Brušenje" }, { r: "Biser", h: "Školjka" }, { r: "Sat", h: "Mehanizam" },
+        { r: "Kalendar", h: "Datum" }, { r: "Novine", h: "Naslov" }, { r: "Strip", h: "Oblačić" },
+        { r: "Film", h: "Kadar" }, { r: "Serija", h: "Epizoda" }, { r: "Igrica", h: "Level" },
+        { r: "Karta", h: "Špil" }, { r: "Kocka", h: "Broj" }, { r: "Domino", h: "Tačke" },
+        { r: "Slagalica", h: "Dio" }, { r: "Lutka", h: "Igračka" }, { r: "Lopta", h: "Napumpanost" },
+        { r: "Tanjir", h: "Keramika" }, { r: "Čaša", h: "Grlo" }, { r: "Nož", h: "Oštrenje" },
+        { r: "Viljuška", h: "Ubodi" }, { r: "Kašika", h: "Zahvat" }, { r: "Salveta", h: "Brisanje" },
+        { r: "Stolnjak", h: "Postavka" }, { r: "Stolica", h: "Naslon" }, { r: "Krevet", h: "Dušek" },
+        { r: "Tepih", h: "Tkanje" }, { r: "Zavjesa", h: "Karniša" }, { r: "Bojler", h: "Grijač" },
+        { r: "Kada", h: "Odvod" }, { r: "Česma", h: "Gumica" }, { r: "Sapun", h: "Pranje" },
+        { r: "Šampon", h: "Kosa" }, { r: "Parfem", h: "Nota" }, { r: "Olovka", h: "Grafit" },
+        { r: "Gumica", h: "Trenje" }, { r: "Marker", h: "Isticanje" }, { r: "Makaze", h: "Sječivo" },
+        { r: "Ljepilo", h: "Spajanje" }, { r: "Heftalica", h: "Municija" }, { r: "Koverta", h: "Markica" },
+        { r: "Pasoš", h: "Granica" }, { r: "Viza", h: "Ambasada" }, { r: "Porez", h: "Prijava" },
+        { r: "Izbori", h: "Glas" }, { r: "Zastava", h: "Jarbol" }, { r: "Himna", h: "Svečanost" }
+    ];
+
+    function generirajIgru() {
+        const n = parseInt(document.getElementById('totalPlayers').value);
+        const m = parseInt(document.getElementById('totalImposters').value);
+        const grid = document.getElementById('gameGrid');
+        if (m >= n) return alert("Sistem: Broj impostera mora biti manji od broja igrača.");
+
+        roundCounter++;
+        document.getElementById('roundInfo').innerText = "Runda " + roundCounter;
+        grid.innerHTML = "";
+
+        const randomSet = bazaIgre[Math.floor(Math.random() * bazaIgre.length)];
+        let uloge = [];
+        for (let i = 0; i < m; i++) uloge.push({ t: "IMPOSTER", i: "Hint: " + randomSet.h, s: "imposter-style", c: "var(--danger)" });
+        for (let i = 0; i < (n - m); i++) uloge.push({ t: "IGRAČ", i: randomSet.r, s: "player-style", c: "var(--success)" });
+
+        uloge.sort(() => Math.random() - 0.5);
+
+        uloge.forEach((u, idx) => {
+            const card = document.createElement('div');
+            card.className = `card ${u.s}`;
+            card.innerHTML = `
+                <div class="card-face card-front">IGRAČ ${idx + 1}</div>
+                <div class="card-face card-back">
+                    <div class="role-label" style="color: ${u.c}">${u.t}</div>
+                    <div class="word-display">${u.i}</div>
+                    <div style="margin-top:15px; font-size:9px; color:#555;">TAPNI ZA SKRIVANJE</div>
+                </div>
+            `;
+            card.onclick = function() { playDramaticSound(); this.classList.toggle('revealed'); };
+            grid.appendChild(card);
+        });
+    }
+
+    function resetIgre() {
+        if(confirm("Resetirati sve runde?")) {
+            roundCounter = 0;
+            document.getElementById('roundInfo').innerText = "Runda 0";
+            document.getElementById('gameGrid').innerHTML = "";
+        }
+    }
+</script>
+</body>
+</html>
